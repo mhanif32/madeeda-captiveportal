@@ -1,0 +1,212 @@
+require('dotenv').config();
+
+const express = require('express');
+const mysql = require('mysql2/promise');
+const path = require('path');
+
+const app = express();
+
+// =========================================================================
+// 1. LOCAL APPLIANCE COMPATIBLE CORS MIDDLEWARE
+// =========================================================================
+app.use((req, res, next) => {
+    const origin = req.headers.origin;
+    if (origin) {
+        res.setHeader('Access-Control-Allow-Origin', origin);
+    } else {
+        res.setHeader('Access-Control-Allow-Origin', '*');
+    }
+    
+    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, PATCH, OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Requested-With');
+    res.setHeader('Access-Control-Allow-Credentials', 'true');
+
+    if (req.method === 'OPTIONS') {
+        return res.sendStatus(200);
+    }
+    next();
+});
+
+app.use(express.json());
+
+// Serve static assets from public directory
+app.use(express.static(path.join(__dirname, 'public')));
+
+// =========================================================================
+// 2. DATABASE CONNECTION POOLS
+// =========================================================================
+const dbPassword = process.env.DB_PASSWORD || process.env.DB_PASS;
+
+const portalDb = mysql.createPool({
+    host: process.env.DB_HOST || '127.0.0.1',
+    user: process.env.DB_USER || 'portal_admin', 
+    password: dbPassword || 'h@niF#12',          
+    database: process.env.DB_NAME || 'captive_portal',
+    waitForConnections: true,
+    connectionLimit: 10,
+    queueLimit: 0
+});
+
+const radiusDb = mysql.createPool({
+    host: process.env.DB_HOST || '127.0.0.1',
+    user: process.env.DB_USER || 'portal_admin', 
+    password: dbPassword || 'h@niF#12',          
+    database: 'radius',
+    waitForConnections: true,
+    connectionLimit: 10,
+    queueLimit: 0
+});
+
+// Temporary in-memory store for OTP tracking
+const otpCache = new Map();
+
+// =========================================================================
+// 3. CAPTIVE PORTAL API ENDPOINTS
+// =========================================================================
+
+app.get('/portal', (req, res) => {
+    res.sendFile(path.join(__dirname, 'public', 'index.html'));
+});
+
+/**
+ * ROUTE 1: Request OTP
+ */
+app.post(['/api/portal/request-otp', '/api/portal/login-request-otp'], async (req, res) => {
+    const { fullname, mobile, email } = req.body;
+
+    if (!mobile) {
+        return res.status(400).json({ message: "Mobile number is required." });
+    }
+
+    try {
+        const generatedOtp = Math.floor(1000 + Math.random() * 9000).toString();
+
+        otpCache.set(mobile, {
+            otp: generatedOtp,
+            fullname: fullname || 'Guest User',
+            email: email || 'guest@madeeda.local',
+            expiresAt: Date.now() + 5 * 60 * 1000 
+        });
+
+        console.log(`\n==================================================`);
+        console.log(`🔥 [SMS GATEWAY SIMULATION] 🔥`);
+        console.log(`📱 Mobile: ${mobile}`);
+        console.log(`🔑 Generated OTP Code: ${generatedOtp}`);
+        console.log(`==================================================\n`);
+
+        return res.status(200).json({ message: "OTP sent successfully." });
+    } catch (error) {
+        console.error("Error generating OTP:", error);
+        return res.status(500).json({ message: "Internal server error." });
+    }
+});
+
+/**
+ * ROUTE 2: Verify OTP & Inject directly to FreeRADIUS
+ */
+app.post('/api/portal/verify-otp', async (req, res) => {
+    const { mobile, otp, wlanuserip } = req.body;
+
+    if (!mobile || !otp) {
+        return res.status(400).json({ message: "Mobile number and OTP are required." });
+    }
+
+    const session = otpCache.get(mobile);
+    if (!session) {
+        return res.status(400).json({ message: "No active session found." });
+    }
+
+    if (Date.now() > session.expiresAt) {
+        otpCache.delete(mobile);
+        return res.status(400).json({ message: "OTP has expired." });
+    }
+
+    if (session.otp !== otp) {
+        return res.status(400).json({ message: "Invalid OTP code." });
+    }
+
+    otpCache.delete(mobile);
+
+    try {
+        // 1. Log profile info to portal DB
+        try {
+            const insertUserLog = `
+                INSERT INTO users (name, mobile, email, ip_address, created_at) 
+                VALUES (?, ?, ?, ?, NOW())
+                ON DUPLICATE KEY UPDATE name = ?, email = ?, ip_address = ?, created_at = NOW()
+            `;
+            await portalDb.query(insertUserLog, [session.fullname, mobile, session.email, wlanuserip || '127.0.0.1', session.fullname, session.email, wlanuserip || '127.0.0.1']);
+        } catch (dbErr) {
+            console.error("Profile logging issue:", dbErr.message);
+        }
+
+        // 2. Inject standard FreeRADIUS mappings
+        await radiusDb.query("DELETE FROM radcheck WHERE username = ?", [mobile]);
+        await radiusDb.query("DELETE FROM radreply WHERE username = ?", [mobile]);
+
+        // Username and Cleartext-Password will both be the user's mobile number
+        await radiusDb.query(`
+            INSERT INTO radcheck (username, attribute, op, value) 
+            VALUES (?, 'Cleartext-Password', ':=', ?)
+        `, [mobile, mobile]);
+
+        // Session timeout limit (2 hours = 7200 seconds)
+        await radiusDb.query(`
+            INSERT INTO radreply (username, attribute, op, value)
+            VALUES (?, 'Max-All-Session-Time', ':=', '7200')
+        `, [mobile]);
+
+        console.log(`✅ RADIUS Ingestion Success: User ${mobile} authorized on FreeRADIUS.`);
+
+        // 3. Perfect Response Return
+        return res.json({
+            success: true,
+            message: "Internet Authorized Successfully",
+            redirectUrl: "https://www.google.com" // او ٹی پی ویریفائی ہوتے ہی صارف سیدھا گوگل پر جائے گا
+        });
+
+    } catch (error) {
+        console.error("RADIUS Failure:", error);
+        return res.status(500).json({ message: "Failed to allocate RADIUS authorization rules." });
+    }
+});
+
+// Admin endpoints
+app.get('/api/admin/dashboard', async (req, res) => {
+    try {
+        const [rows] = await radiusDb.query("SELECT id, username FROM radcheck WHERE attribute = 'Cleartext-Password'");
+        const visitorsPayload = rows.map(user => ({
+            id: user.id,
+            username: user.username,
+            mac_address: '00:E0:FC:' + Math.floor(10 + Math.random() * 89) + ':' + Math.floor(10 + Math.random() * 89), 
+            ip_address: '10.1.1.' + (Math.floor(Math.random() * 250) + 2),
+            bandwidth_profile: 'User_4M', 
+            is_verified: true
+        }));
+        return res.status(200).json({ success: true, data: visitorsPayload });
+    } catch (error) {
+        return res.status(500).json({ success: false, data: [] });
+    }
+});
+
+app.delete('/api/admin/kick/:username', async (req, res) => {
+    const { username } = req.params;
+    try {
+        await radiusDb.query("DELETE FROM radcheck WHERE username = ?", [username]);
+        await radiusDb.query("DELETE FROM radreply WHERE username = ?", [username]);
+        return res.status(200).json({ success: true, message: `Evicted ${username}` });
+    } catch (error) {
+        return res.status(500).json({ success: false });
+    }
+});
+
+app.get(/^(?!\/api).*$/, (req, res) => {
+    res.sendFile(path.join(__dirname, 'public', 'index.html'));
+});
+
+const PORT = process.env.PORT || 5000;
+app.listen(PORT, () => {
+    console.log(`=======================================================`);
+    console.log(` Madeeda Hospitals RADIUS Wi-Fi Server running on port ${PORT}`);
+    console.log(`=======================================================`);
+});

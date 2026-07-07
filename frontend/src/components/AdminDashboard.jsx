@@ -1,8 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import axios from 'axios';
 import { Users, Wifi, Trash2, RefreshCw, LayoutDashboard, Settings, Radio } from 'lucide-react';
+import logo from '../assets/logo.svg';
 
-const API_BASE_URL = 'https://api.24food.pk/api/admin'; 
+const API_BASE_URL = 'http://127.0.0.1:5000/api/admin'; 
 
 function App() {
   const [visitors, setVisitors] = useState([]);
@@ -97,15 +98,31 @@ function App() {
           paddingBottom: '20px', 
           borderBottom: '1px solid rgba(255,255,255,0.06)' 
         }}>
-          <img 
-            src="https://api.24food.pk/logo.svg" 
-            alt="Madeeda Hospitals Logo" 
-            style={{ width: '100%', height: '55px', objectFit: 'contain', display: 'block' }} 
-            onError={(e) => { e.target.src = 'https://api.24food.pk/icon.png'; }}
-          />
-          <span style={{ fontSize: '11px', color: '#38bdf8', fontWeight: '800', letterSpacing: '1px', textTransform: 'uppercase', textAlign: 'center' }}>
-            NOC INFRASTRUCTURE
-          </span>
+          <img
+        src={logo}
+        alt="Madeeda Hospitals Logo"
+        style={{
+          width: '100%',
+          height: '55px',
+          objectFit: 'contain',
+          display: 'block'
+        }}
+      />
+
+      <span
+        style={{
+          fontSize: '11px',
+          color: '#38bdf8',
+          fontWeight: '800',
+          letterSpacing: '1px',
+          textTransform: 'uppercase',
+          textAlign: 'center',
+          display: 'block',
+          marginTop: '8px'
+        }}
+      >
+        NOC INFRASTRUCTURE
+      </span>
         </div>
 
         {/* Sidebar Nav Items */}

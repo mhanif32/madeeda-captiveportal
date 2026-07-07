@@ -1,3 +1,8 @@
+// =========================================================================
+// PRODUCTION READY: REACT ROUTER ORCHESTRATION FOR MADEEDA PORTAL
+// Location: src/App.jsx
+// =========================================================================
+
 import React, { useEffect } from 'react';
 import { Routes, Route, useNavigate } from 'react-router-dom';
 import LandingPage from './components/LandingPage';
@@ -7,9 +12,8 @@ import AdminDashboard from './components/AdminDashboard';
 function App() {
   const navigate = useNavigate(); 
 
-  // ہارڈ ری سیٹ: پرانی بوائلر پلیٹ CSS کی بندشوں کو جڑ سے ختم کرنے کے لیے
+  // DOM CSS Reset Layer to completely bypass default Vite/CRA container constraints
   useEffect(() => {
-    // HTML اور Body کے ڈیفالٹ مارجن اور پیڈنگ کو زیرو کریں
     document.documentElement.style.margin = "0";
     document.documentElement.style.padding = "0";
     document.documentElement.style.width = "100%";
@@ -20,36 +24,41 @@ function App() {
     document.body.style.width = "100%";
     document.body.style.height = "100%";
     document.body.style.maxWidth = "none";
-    document.body.style.backgroundColor = "#0f172a"; // پورے بیک گراؤنڈ کو مستقل ڈارک کریں
+    document.body.style.backgroundColor = "#0f172a"; 
 
-    // پرانی CSS کی 1126px والی لیمیٹ کو بلاک کریں
     const rootDiv = document.getElementById('root');
     if (rootDiv) {
       rootDiv.style.width = "100vw";
       rootDiv.style.maxWidth = "none";
       rootDiv.style.margin = "0";
       rootDiv.style.padding = "0";
-      rootDiv.style.border = "none"; // سائیڈوں کے بارڈرز ختم
+      rootDiv.style.border = "none"; 
       rootDiv.style.display = "block"; 
     }
   }, []);
 
-  const handleAuthSuccess = () => {
-    navigate('/'); 
+  // Triggered when OTP validation is successful on SignupPage
+  // Redirects client to the video/ad compliance page with query parameters preserved
+  const handleAuthSuccess = (mobileNumber) => {
+    // Passing the verified mobile number to the landing page via URL parameters safely
+    navigate(`/video?mobile=${mobileNumber}${window.location.search.replace(/^\?/, '&')}`); 
   };
 
   return (
-    // مینیجر ریپیر جو پورے ڈسپلے کو فل اسکرین پر فورس کرے گا
     <div className="min-h-screen w-full bg-[#0f172a] m-0 p-0 overflow-x-hidden">
       <Routes>
-        {/* Route 1: Post-login 10s video streaming splash dashboard */}
-        <Route path="/" element={<LandingPage />} />
-        
-        {/* Route 2: Captive portal user authentication and OTP logging scheme */}
+        {/* 🌟 ROUTE 1: Default entrypoint. If a user hits base ip or /signup, show registration first */}
+        <Route path="/" element={<SignupPage onSignupSuccess={handleAuthSuccess} />} />
         <Route path="/signup" element={<SignupPage onSignupSuccess={handleAuthSuccess} />} />
         
-        {/* Route 3: Secure NOC infrastructure network status dashboard */}
+        {/* 🌟 ROUTE 2: Explicit compliance landing page (15s video player) invoked POST-OTP validation */}
+        <Route path="/video" element={<LandingPage />} />
+        
+        {/* ROUTE 3: Secure NOC network orchestration engine */}
         <Route path="/admin" element={<AdminDashboard />} />
+
+        {/* 🌟 ROUTE 4: Catch-all fallback routing to block blank screens on unknown paths */}
+        <Route path="*" element={<SignupPage onSignupSuccess={handleAuthSuccess} />} />
       </Routes>
     </div>
   );

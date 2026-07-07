@@ -1,4 +1,10 @@
+// =========================================================================
+// PRODUCTION READY: CAPTIVE PORTAL GUEST REGISTRATION ENGINE
+// Location: src/components/SignupPage.jsx
+// =========================================================================
+
 import React, { useState, useEffect } from 'react';
+import logo from '../assets/logo.svg';
 
 export default function SignupPage({ onSignupSuccess }) {
   // Navigation and flow state controllers
@@ -15,32 +21,30 @@ export default function SignupPage({ onSignupSuccess }) {
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
 
-  // CHANGED: Combined network parameters tracking to capture both Huawei and OpenNDS metrics
+  // Combined network parameters tracking to capture both Huawei and OpenNDS metrics
   const [networkParams, setNetworkParams] = useState({
-    // Huawei specific parameters
     wlanuserip: '',
     wlanacip: '',
     wlanacname: '',
-    // OpenNDS specific parameters
     clientip: '',
     gatewaymac: '',
     clientmac: '',
-    redir: ''
+    redir: '',
+    authaction: '' 
   });
 
   // Harvest query data on initial asset render from URL query strings
   useEffect(() => {
     const urlParams = new URLSearchParams(window.location.search);
     setNetworkParams({
-      // Extracting Huawei values if present
       wlanuserip: urlParams.get('wlanuserip') || '',
       wlanacip: urlParams.get('wlanacip') || '',
       wlanacname: urlParams.get('wlanacname') || '',
-      // Extracting OpenNDS values if present
       clientip: urlParams.get('clientip') || '',
       gatewaymac: urlParams.get('gatewaymac') || '',
       clientmac: urlParams.get('clientmac') || '',
-      redir: urlParams.get('redir') || ''
+      redir: urlParams.get('redir') || '',
+      authaction: urlParams.get('authaction') || '' 
     });
   }, []);
 
@@ -54,7 +58,6 @@ export default function SignupPage({ onSignupSuccess }) {
       ? '/api/portal/login-request-otp' 
       : '/api/portal/request-otp';
 
-    // CHANGED: Destructure all dynamic network parameters into the outbound payload
     const payload = isReturningUser 
       ? { mobile, ...networkParams } 
       : { fullname, mobile, email, ...networkParams };
@@ -92,7 +95,6 @@ export default function SignupPage({ onSignupSuccess }) {
     setLoading(true);
 
     try {
-      // CHANGED: Spreading full network parameters object to ensure the backend identifies the gateway source
       const response = await fetch('/api/portal/verify-otp', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -113,15 +115,10 @@ export default function SignupPage({ onSignupSuccess }) {
         throw new Error(serverMessage);
       }
 
-      const data = await response.json();
-
+      // 🌟 SUCCESS TRIGGER: Router hands off orchestration to Video Splash
       if (response.ok) {
-        onSignupSuccess();
-        setTimeout(() => {
-          // Dynamic redirect mapping handed down directly from backend gateway engine router
-          window.location.href = data.redirectUrl || "https://dash.24food.pk";
-        }, 1500);
-      } 
+        onSignupSuccess(mobile);
+      }
     } catch (err) {
       setErrorMessage(err.message);
     } finally {
@@ -130,81 +127,73 @@ export default function SignupPage({ onSignupSuccess }) {
   };
 
   return (
-    <div className="flex items-center justify-center min-h-screen text-slate-200 font-sans p-4 bg-gradient-to-l from-[#0f172a] to-[#1e1b4b] w-full">
-      <div className="w-full max-w-md rounded-2xl p-8 shadow-2xl space-y-6 text-center bg-white/5 backdrop-blur-xl border border-white/10">
+    /* 🌟 کلاسک گراڈیئنٹ بیک گراؤنڈ (Tailwind کے بغیر 100٪ لوکل محفوظ) */
+    <div style={styles.outerContainer}>
+      <div style={styles.cardContainer}>
         
         {/* Brand Logo Header */}
-        <div className="flex flex-col items-center space-y-3">
-          <img 
-            src="https://api.24food.pk/logo.svg" 
-            alt="Madeeda Hospitals Logo" 
-            className="h-16 object-contain" 
-            onError={(e) => { e.target.src = 'https://api.24food.pk/icon.png'; }}
-          />
+        <div style={styles.headerContainer}>
+          <img src={logo} alt="Madeeda Hospitals Logo" style={styles.logo} />
           <div>
-            <h1 className="text-2xl font-extrabold tracking-tight bg-gradient-to-r from-blue-400 to-indigo-400 bg-clip-text text-transparent">
-              Madeeda Hospitals
-            </h1>
-            <p className="text-sm text-slate-400 mt-1">
+            <h1 style={styles.title}>Madeeda Hospitals</h1>
+            <p style={styles.subtitle}>
               {isReturningUser ? 'Returning Guest Wi-Fi Login' : 'Guest Wi-Fi Registration Portal'}
             </p>
+            <span style={styles.nocText}>NOC INFRASTRUCTURE</span>
           </div>
         </div>
 
         {/* System Error Notifications */}
         {errorMessage && (
-          <div className="text-sm p-3 rounded-lg bg-red-500/20 border border-red-500/30 text-red-300 text-left">
+          <div style={styles.errorBanner}>
             {errorMessage}
           </div>
         )}
 
         {/* Phase Layout Router Switches */}
         {currentStep === 1 ? (
-          <form onSubmit={handleInitialSubmit} className="space-y-4 text-left">
+          <form onSubmit={handleInitialSubmit} style={styles.form}>
             
             {!isReturningUser && (
-              <div className="space-y-1">
-                <label className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Full Name</label>
+              <div style={styles.inputGroup}>
+                <label style={styles.label}>Full Name</label>
                 <input 
                   type="text" placeholder="John Doe" required={!isReturningUser}
                   value={fullname} onChange={(e) => setFullname(e.target.value)} disabled={loading}
-                  className="w-full bg-slate-900/50 border border-slate-700 rounded-xl px-4 py-2.5 focus:outline-none focus:border-indigo-500 text-white transition-all" 
+                  style={styles.input} 
                 />
               </div>
             )}
 
-            <div className="space-y-1">
-              <label className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Mobile Number</label>
+            <div style={styles.inputGroup}>
+              <label style={styles.label}>Mobile Number</label>
               <input 
                 type="tel" placeholder="0501234567" required
                 value={mobile} onChange={(e) => setMobile(e.target.value)} disabled={loading}
-                className="w-full bg-slate-900/50 border border-slate-700 rounded-xl px-4 py-2.5 focus:outline-none focus:border-indigo-500 text-white tracking-wider transition-all" 
+                style={styles.input} 
               />
             </div>
 
             {!isReturningUser && (
-              <div className="space-y-1">
-                <label className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Email Address</label>
+              <div style={styles.inputGroup}>
+                <label style={styles.label}>Email Address</label>
                 <input 
                   type="email" placeholder="john@example.com" required={!isReturningUser}
                   value={email} onChange={(e) => setEmail(e.target.value)} disabled={loading}
-                  className="w-full bg-slate-900/50 border border-slate-700 rounded-xl px-4 py-2.5 focus:outline-none focus:border-indigo-500 text-white transition-all" 
+                  style={styles.input} 
                 />
               </div>
             )}
 
-            <button 
-              type="submit" disabled={loading}
-              className="w-full mt-2 bg-gradient-to-r from-blue-500 to-indigo-600 hover:from-blue-600 hover:to-indigo-700 text-white font-bold py-3 px-4 rounded-xl transition-all transform active:scale-95 shadow-lg shadow-indigo-500/20 cursor-pointer text-center disabled:opacity-50"
-            >
+            <button type="submit" disabled={loading} style={styles.button}>
               {loading ? 'Processing...' : 'Get OTP Code'}
             </button>
 
-            <div className="text-center mt-4">
+            <div style={{ textAlign: 'center', marginTop: '16px' }}>
               <button
                 type="button"
                 onClick={() => { setIsReturningUser(!isReturningUser); setErrorMessage(''); }}
-                className="text-xs text-indigo-400 hover:text-indigo-300 underline cursor-pointer"
+                style={styles.switchLink}
               >
                 {isReturningUser ? "New user? Create an account" : "Already registered? Login here"}
               </button>
@@ -212,27 +201,188 @@ export default function SignupPage({ onSignupSuccess }) {
           </form>
         ) : (
           /* Step 2: Input OTP Verification */
-          <form onSubmit={handleVerifyOtp} className="space-y-4 text-left">
-            <div className="space-y-1">
-              <label className="text-xs font-semibold text-slate-400 uppercase tracking-wider">OTP Code</label>
+          <form onSubmit={handleVerifyOtp} style={styles.form}>
+            <div style={styles.inputGroup}>
+              <label style={styles.labelCenter}>OTP Code</label>
               <input 
                 type="text" placeholder="1234" maxLength="4" required
                 value={otp} onChange={(e) => setOtp(e.target.value)} disabled={loading}
-                className="w-full bg-slate-900/50 border border-slate-700 rounded-xl px-4 py-2.5 focus:outline-none focus:border-indigo-500 text-white tracking-widest text-center text-xl font-bold transition-all" 
+                style={styles.otpInput} 
               />
             </div>
 
-            <button 
-              type="submit" disabled={loading}
-              className="w-full mt-2 bg-gradient-to-r from-blue-500 to-indigo-600 hover:from-blue-600 hover:to-indigo-700 text-white font-bold py-3 px-4 rounded-xl transition-all transform active:scale-95 shadow-lg shadow-indigo-500/20 cursor-pointer text-center disabled:opacity-50"
-            >
+            <button type="submit" disabled={loading} style={styles.button}>
               {loading ? 'Opening Internet Session...' : 'Verify & Connect'}
             </button>
           </form>
         )}
 
-        <p className="text-xs text-slate-500">© 2026 Madeeda Hospitals IT Infrastructure. All Rights Reserved.</p>
+        <p style={styles.footerText}>© 2026 Madeeda Hospitals IT Infrastructure. All Rights Reserved.</p>
       </div>
     </div>
   );
 }
+
+// 🛠️ فکسڈ اِن لائن آرکیٹیکچر (Tailwind CDN کی محتاجی ختم)
+const styles = {
+  outerContainer: {
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    minHeight: '100vh',
+    background: 'linear-gradient(to left, #0f172a, #1e1b4b)', 
+    padding: '16px',
+    boxSizing: 'border-box',
+    width: '100vw'
+  },
+  cardContainer: {
+    width: '100%',
+    maxWidth: '440px', 
+    borderRadius: '16px', 
+    padding: '32px', 
+    backgroundColor: 'rgba(255, 255, 255, 0.05)', 
+    backdropFilter: 'blur(24px)', 
+    border: '1px solid rgba(255, 255, 255, 0.1)', 
+    boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.5)', 
+    boxSizing: 'border-box',
+    display: 'flex',
+    flexDirection: 'column',
+    textAlign: 'center'
+  },
+  headerContainer: {
+    display: 'flex',
+    flexDirection: 'column',
+    alignItems: 'center',
+    marginBottom: '24px' 
+  },
+  logo: {
+    height: '64px', 
+    objectFit: 'contain',
+    marginBottom: '12px'
+  },
+  title: {
+    fontSize: '24px', 
+    fontWeight: '800', 
+    letterSpacing: '-0.025em', 
+    background: 'linear-gradient(to right, #60a5fa, #818cf8)', 
+    WebkitBackgroundClip: 'text',
+    WebkitTextFillColor: 'transparent',
+    margin: 0,
+    fontFamily: 'sans-serif'
+  },
+  subtitle: {
+    fontSize: '14px', 
+    color: '#94a3b8', 
+    marginTop: '4px',
+    marginBottom: 0,
+    fontFamily: 'sans-serif'
+  },
+  nocText: {
+    display: 'block',
+    marginTop: '8px',
+    fontSize: '11px', 
+    color: '#38bdf8', 
+    fontWeight: '800', 
+    letterSpacing: '0.15em', 
+    textTransform: 'uppercase'
+  },
+  errorBanner: {
+    fontSize: '14px', 
+    padding: '12px', 
+    borderRadius: '8px', 
+    backgroundColor: 'rgba(239, 68, 68, 0.2)', 
+    border: '1px solid rgba(239, 68, 68, 0.3)', 
+    color: '#fca5a5', 
+    textAlign: 'left',
+    marginBottom: '16px',
+    fontFamily: 'sans-serif'
+  },
+  form: {
+    display: 'flex',
+    flexDirection: 'column',
+    width: '100%',
+    textAlign: 'left' 
+  },
+  inputGroup: {
+    display: 'flex',
+    flexDirection: 'column',
+    marginBottom: '16px', 
+    width: '100%'
+  },
+  label: {
+    fontSize: '12px', 
+    fontWeight: '600', 
+    color: '#94a3b8', 
+    textTransform: 'uppercase',
+    letterSpacing: '0.05em', 
+    marginBottom: '4px',
+    fontFamily: 'sans-serif'
+  },
+  labelCenter: {
+    fontSize: '12px',
+    fontWeight: '600',
+    color: '#94a3b8',
+    textTransform: 'uppercase',
+    letterSpacing: '0.05em',
+    marginBottom: '4px',
+    fontFamily: 'sans-serif',
+    textAlign: 'center'
+  },
+  input: {
+    width: '100%',
+    backgroundColor: 'rgba(15, 23, 42, 0.5)', 
+    border: '1px solid #334155', 
+    borderRadius: '12px', 
+    padding: '10px 16px', 
+    fontSize: '15px',
+    color: '#ffffff', 
+    outline: 'none',
+    boxSizing: 'border-box',
+    transition: 'all 0.2s'
+  },
+  otpInput: {
+    width: '100%',
+    backgroundColor: 'rgba(15, 23, 42, 0.5)',
+    border: '1px solid #334155',
+    borderRadius: '12px',
+    padding: '10px 16px',
+    fontSize: '20px', 
+    color: '#ffffff',
+    fontWeight: 'bold', 
+    textAlign: 'center', 
+    letterSpacing: '0.15em', 
+    outline: 'none',
+    boxSizing: 'border-box'
+  },
+  button: {
+    width: '100%',
+    marginTop: '8px', 
+    background: 'linear-gradient(to right, #3b82f6, #4f46e5)', 
+    color: '#ffffff',
+    fontWeight: '700', 
+    padding: '12px', 
+    borderRadius: '12px', 
+    fontSize: '16px',
+    border: 'none',
+    cursor: 'pointer',
+    boxShadow: '0 10px 15px -3px rgba(79, 70, 229, 0.2)', 
+    transition: 'all 0.2s'
+  },
+  switchLink: {
+    backgroundColor: 'transparent',
+    color: '#818cf8', 
+    border: 'none',
+    fontSize: '12px', 
+    textDecoration: 'underline',
+    cursor: 'pointer',
+    fontFamily: 'sans-serif'
+  },
+  footerText: {
+    fontSize: '12px', 
+    color: '#64748b', 
+    textAlign: 'center',
+    marginTop: '24px',
+    marginBottom: 0,
+    fontFamily: 'sans-serif'
+  }
+};

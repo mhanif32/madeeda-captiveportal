@@ -1,81 +1,117 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import logo from '../assets/logo.svg';
+import backgroundImage from '../assets/mdeeda-hospital.png'; 
 
-export default function LandingPage({ onComplete }) {
-  // State to track if the promotional video has finished playing
+export default function LandingPage() {
+  const [searchParams] = useSearchParams();
   const [videoEnded, setVideoEnded] = useState(false);
-  
-  // State for the mandatory 10-second countdown timer
-  const [countdown, setCountdown] = useState(10);
+  const [countdown, setCountdown] = useState(15);
+  const [mobileNumber, setMobileNumber] = useState('');
+  const videoRef = useRef(null);
 
-  // Effect hook to handle the 10-second countdown logic
+  // Timer logic to force 15-second compliance
   useEffect(() => {
     if (countdown > 0) {
       const timer = setTimeout(() => setCountdown(countdown - 1), 1000);
-      return () => clearTimeout(timer); // Cleanup timeout on component unmount
+      return () => clearTimeout(timer);
     } else {
-      setVideoEnded(true); // Automatically enable access once countdown hits 0
+      setVideoEnded(true);
     }
   }, [countdown]);
 
+  useEffect(() => {
+    const mobile = searchParams.get('mobile');
+    if (mobile) setMobileNumber(mobile);
+  }, [searchParams]);
+
+  const handleAccessInternet = async () => {
+    const authAction = searchParams.get('authaction');
+    const redirUrl = searchParams.get('redir') || 'http://www.google.com';
+
+    try {
+      const response = await fetch('/api/portal/activate-internet', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ mobile: mobileNumber })
+      });
+      const data = await response.json();
+      window.location.href = data.redirectUrl || authAction || redirUrl;
+    } catch (err) {
+      window.location.href = authAction || redirUrl;
+    }
+  };
+
   return (
-    <div style={styles.container}>
-      {/* Header section containing hospital branding */}
-      <header style={styles.header}>
-        <img src="/logo.svg" alt="Madeeda Hospital Logo" style={styles.logo} />
-        <h1 style={styles.title}>Welcome to Madeeda Hospital</h1>
-        <p style={styles.subtitle}>Free High-Speed Guest Wi-Fi</p>
-      </header>
+    <div style={styles.outerContainer}>
+      <div style={styles.cardContainer}>
+        {/* Header: Only Logo and Title kept as requested */}
+        <header style={styles.header}>
+          <img src={logo} alt="Madeeda Hospital Logo" style={styles.logo} />
+          <h1 style={styles.title}>Welcome to Madeeda Hospital</h1>
+        </header>
 
-      {/* Video player container with absolute overlay for timer */}
-      <div style={styles.videoContainer}>
-        <video 
-          src="/madeeda-promo.mp4" 
-          autoPlay 
-          muted 
-          playsInline
-          onEnded={() => setVideoEnded(true)} // Fallback indicator when video ends naturally
-          style={styles.video}
-        />
-        
-        {/* Dynamic countdown overlay visible only during playback */}
-        {!videoEnded && (
-          <div style={styles.timerOverlay}>
-            Please wait... {countdown}s
-          </div>
-        )}
+        {/* Larger Video Screen Area */}
+        <div style={styles.videoContainer}>
+          <video 
+            ref={videoRef}
+            src="/assets/madeeda-promo.mp4" 
+            autoPlay 
+            muted 
+            playsInline
+            onEnded={() => setVideoEnded(true)} 
+            style={styles.video}
+          />
+          {!videoEnded && (
+            <div style={styles.timerOverlay}>Please wait... {countdown}s</div>
+          )}
+        </div>
+
+        <footer style={styles.footer}>
+          <button 
+            onClick={handleAccessInternet} 
+            disabled={!videoEnded} 
+            style={{...styles.button, ...(videoEnded ? styles.buttonActive : styles.buttonDisabled)}}
+          >
+            {videoEnded ? "Access Free Internet" : `Connecting... ${countdown}s`}
+          </button>
+        </footer>
       </div>
-
-      {/* Footer action button enabled only after compliance */}
-      <footer style={styles.footer}>
-        <button 
-          onClick={onComplete} 
-          disabled={!videoEnded} 
-          style={{
-            ...styles.button,
-            ...(videoEnded ? styles.buttonActive : styles.buttonDisabled)
-          }}
-        >
-          {videoEnded ? "Access Free Internet" : "Watch Video to Connect"}
-        </button>
-        <p style={styles.footerText}>⚡ Powered by Madeeda Captive Network</p>
-      </footer>
     </div>
   );
 }
 
-// Inline CSS architecture for responsive presentation layer
+// Crystal Navy Blue Theme Styles
 const styles = {
-  container: { display: 'flex', flexDirection: 'column', alignItems: 'center', justifycontent: 'space-between', minHeight: '100vh', backgroundColor: '#f8fafc', fontFamily: 'Arial, sans-serif', padding: '20px', boxSizing: 'border-box' },
-  header: { textAlign: 'center', marginTop: '10px' },
-  logo: { height: '70px', marginBottom: '10px' },
-  title: { fontSize: '24px', color: '#0f172a', margin: '0 0 5px 0', fontWeight: 'bold' },
-  subtitle: { fontSize: '14px', color: '#64748b', margin: 0 },
-  videoContainer: { position: 'relative', width: '100%', maxWidth: '600px', borderRadius: '12px', overflow: 'hidden', boxShadow: '0 10px 15px -3px rgba(0, 0, 0, 0.1)', backgroundColor: '#000', margin: '20px 0', aspectRatio: '16/9', display: 'flex', alignItems: 'center' },
-  video: { width: '100%', height: '100%', objectFit: 'cover' },
-  timerOverlay: { position: 'absolute', bottom: '15px', right: '15px', backgroundColor: 'rgba(0, 0, 0, 0.75)', color: '#fff', padding: '6px 12px', borderRadius: '20px', fontSize: '12px', fontWeight: 'bold', backdropFilter: 'blur(4px)' },
-  footer: { width: '100%', maxWidth: '600px', textAlign: 'center', marginBottom: '10px' },
-  button: { width: '100%', padding: '14px', fontSize: '16px', fontWeight: 'bold', borderRadius: '8px', border: 'none', cursor: 'pointer', transition: 'all 0.3s ease' },
-  buttonActive: { backgroundColor: '#2563eb', color: '#fff', boxShadow: '0 4px 6px -1px rgba(37, 99, 235, 0.2)' },
-  buttonDisabled: { backgroundColor: '#cbd5e1', color: '#94a3b8', cursor: 'not-allowed' },
-  footerText: { fontSize: '11px', color: '#94a3b8', marginTop: '15px' }
+  outerContainer: {
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    minHeight: '100vh',
+    backgroundColor: '#0b172a', // Crystal Navy Blue Background
+    padding: '10px'
+  },
+  cardContainer: {
+    width: '100%',
+    maxWidth: '650px',
+    backgroundColor: 'rgba(12, 35, 64, 0.8)',
+    padding: '30px',
+    borderRadius: '20px',
+    textAlign: 'center'
+  },
+  header: { marginBottom: '20px' },
+  logo: { height: '50px', marginBottom: '15px' },
+  title: { fontSize: '26px', color: '#ffffff', fontWeight: '700', margin: '0' }, // Bold and clean title
+  videoContainer: { 
+    width: '100%', 
+    borderRadius: '15px', 
+    overflow: 'hidden', 
+    margin: '25px 0', 
+    border: '2px solid #3b82f6' 
+  },
+  video: { width: '100%', display: 'block' },
+  timerOverlay: { position: 'absolute', bottom: '20px', right: '20px', color: '#fff', background: 'rgba(0,0,0,0.6)', padding: '5px 10px', borderRadius: '5px' },
+  button: { width: '100%', padding: '16px', fontSize: '18px', borderRadius: '10px', border: 'none', cursor: 'pointer' },
+  buttonActive: { backgroundColor: '#3b82f6', color: '#fff' },
+  buttonDisabled: { backgroundColor: '#475569', color: '#cbd5e1' }
 };
